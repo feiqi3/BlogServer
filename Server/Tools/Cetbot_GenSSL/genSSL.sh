@@ -33,6 +33,23 @@ done
 
 
 # —————————————————————————
+# 到期窗口检查(配合每日 cron:剩余天数充足时直接跳过,
+# 不触发 certbot 也不重启任何服务,消除"单次失败即过期"的脆弱性)
+# —————————————————————————
+RENEW_BEFORE_DAYS=21
+if [ -f "$CERTDIR/cert.pem" ]; then
+  END_DATE=$(openssl x509 -in "$CERTDIR/cert.pem" -noout -enddate | cut -d= -f2)
+  DAYS_LEFT=$(( ( $(date -d "$END_DATE" +%s) - $(date +%s) ) / 86400 ))
+else
+  DAYS_LEFT=0
+fi
+if [ "$DAYS_LEFT" -gt "$RENEW_BEFORE_DAYS" ]; then
+  echo "[$(date '+%F %T')] 证书剩余 ${DAYS_LEFT} 天(>${RENEW_BEFORE_DAYS}),无需续期,退出"
+  exit 0
+fi
+echo "[$(date '+%F %T')] 证书剩余 ${DAYS_LEFT} 天,进入续期窗口,开始续期..."
+
+# —————————————————————————
 # 执行更新
 # —————————————————————————
 certbot certonly \
@@ -68,10 +85,15 @@ echo "[$(date '+%F %T')] 等待 90 秒后启动：$SERVER_EXEC"
 sleep 90
 
 echo "[$(date '+%F %T')] 启动服务器：$SERVER_EXEC"
-nohup "$SERVER_EXEC"
-disown
+cd "$(dirname "$SERVER_EXEC")"
+nohup ./Server >> /var/log/blogserver.log 2>&1 &
 
-echo "[$(date '+%F %T')] 服务器已启动"
+sleep 2
+if pgrep -x Server >/dev/null; then
+  echo "[$(date '+%F %T')] 服务器已启动"
+else
+  echo "[$(date '+%F %T')] [ERROR] 服务器未启动，请手动检查!"
+fi
 
 # -------------------------
 # GoatCounter 证书同步（安装后生效，未安装则跳过）
@@ -90,4 +112,19 @@ if [ -x /opt/goatcounter/goatcounter ] && [ -f "$CERTDIR/private.pem" ]; then
   echo "[$(date '+%F %T')] GoatCounter 证书已同步并重载"
 else
   echo "[$(date '+%F %T')] GoatCounter 未安装，跳过证书同步"
+fi
+
+# -------------------------
+# Artalk 证书同步(artalk.yml 的 cert_path/key_path 直接指向
+# $CERTDIR,上面的 cp 已更新磁盘文件,重启进程即可加载新证书)
+# -------------------------
+if [ -x /opt/artalk/artalk ]; then
+  echo "[$(date '+%F %T')] 重启 Artalk 以加载新证书..."
+  if systemctl restart artalk; then
+    echo "[$(date '+%F %T')] Artalk 已重启"
+  else
+    echo "[$(date '+%F %T')] [ERROR] Artalk 重启失败，请手动检查!"
+  fi
+else
+  echo "[$(date '+%F %T')] Artalk 未安装，跳过证书同步"
 fi
