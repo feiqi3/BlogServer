@@ -33,9 +33,14 @@ executable are required when building and running tests. Set `BUILD_TEST=OFF`
 to omit tests and examples. Consumers link `FeiLib::FeiLib`; no generated headers
 under `3rd/FeiLib` are needed.
 
-For QuickJS scripting on Linux, also pass `-DFEILIB_ENABLE_SCRIPT=ON`. The current
-QuickJS sources require POSIX headers and do not build with Windows clang-cl;
-the default configuration leaves scripting disabled.
+Windows builds with Visual Studio have been confirmed by the maintainer,
+including the GitHub-hosted Windows CI environment. The workflow does not pin a
+specific Visual Studio version.
+
+Enable optional QuickJS scripting with `-DFEILIB_ENABLE_SCRIPT=ON`. The split was
+independently validated on Linux with scripting enabled. The existing Windows CI
+configuration leaves scripting disabled by default; its successful builds do not
+establish support for that optional configuration.
 
 See [repository ownership and dependency updates](docs/repository-split.md) for
 the local split, publication order, and working on both repositories.

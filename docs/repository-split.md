@@ -81,3 +81,22 @@ ctest --test-dir build-feilib -C Release --output-on-failure
 The library has no source or build dependency on BlogServer. Build products stay
 in the build tree. Applications can use `add_subdirectory(path/to/FeiLib)` and
 `target_link_libraries(app PRIVATE FeiLib::FeiLib)`.
+
+## Validation and Windows compatibility
+
+The split was independently built from clean local clones on Linux with
+`FEILIB_ENABLE_SCRIPT=ON`: FeiLib passed 9 tests and BlogServer passed 14 tests.
+
+The maintainer confirmed that Windows builds succeed with Visual Studio,
+including GitHub's Windows CI environment. The existing BlogServer workflow uses
+`windows-latest` and configures `cl`; it does not pin a Visual Studio version.
+FeiLib and Server also set `VS_PLATFORM_TOOLSET=ClangCL` for Visual Studio
+generators, so the exact tools used must be read from the relevant build logs.
+
+The local split check used Ninja and clang-cl. With scripting enabled it failed
+on QuickJS's `sys/time.h` include; with scripting disabled it failed in
+spdlog/fmt constant-expression compilation. These failures describe that local
+configuration and do not establish incompatibility with Windows, Visual Studio,
+or other clang-cl versions/configurations. The existing GitHub Windows job does
+not explicitly enable scripting; scripting-enabled Windows compatibility was
+not independently established during this split.
