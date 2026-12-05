@@ -23,7 +23,7 @@ git clone --recurse-submodules https://github.com/feiqi3/BlogServer.git
 cd BlogServer
 # For an existing checkout:
 git submodule update --init --recursive
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DFEILIB_ENABLE_SCRIPT=ON
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release --parallel 2
 ctest --test-dir build -C Release --output-on-failure
 ```
@@ -32,6 +32,10 @@ C++20, CMake 3.16+, OpenSSL development files, Python 3 and the `openssl`
 executable are required when building and running tests. Set `BUILD_TEST=OFF`
 to omit tests and examples. Consumers link `FeiLib::FeiLib`; no generated headers
 under `3rd/FeiLib` are needed.
+
+For QuickJS scripting on Linux, also pass `-DFEILIB_ENABLE_SCRIPT=ON`. The current
+QuickJS sources require POSIX headers and do not build with Windows clang-cl;
+the default configuration leaves scripting disabled.
 
 See [repository ownership and dependency updates](docs/repository-split.md) for
 the local split, publication order, and working on both repositories.

@@ -5,7 +5,7 @@ schema-only temporary fixtures in private mount/network namespaces.
 
 | Check | Evidence |
 | --- | --- |
-| Literal scopes, nesting, exceptions, moved async spans, exact 20-thread aggregates | `Tests/ProfilingTest/test.cpp` |
+| Literal scopes, nesting, exceptions, moved async spans, exact 20-thread aggregates | `FeiLib/Tests/ProfilingTest/test.cpp` |
 | No producer-thread allocations after warmup; disabled scopes allocate nothing | Allocation counters in the same test |
 | Buffer/thread/label bounds, rejected-label cache, thread-exit reclamation, restart isolation, stop race, sink failures | Same standalone tests |
 | Instrumentation compiled out; macro arguments not evaluated | `FeiLib.ProfilingCompiledOut` |

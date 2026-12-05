@@ -42,8 +42,8 @@ The override is not committed and other clones use `.gitmodules`.
 Recovery data is under `.cache/feilib-split/`: the pre-split parent index,
 Git configuration, submodule manifest, worktree diff, original HEAD, and a
 bundle containing the extracted FeiLib history. The old dependency Git metadata
-under `.git/modules/FeiLib/3rd/` is retained; the new library uses its own metadata
-under `.git/modules/feilib-source/`. Existing unrelated worktree changes are not
+under `.cache/feilib-split/legacy-FeiLib-gitdir/` is retained; the new library uses
+the standard metadata location `.git/modules/FeiLib/`. Existing unrelated worktree changes are not
 included in the split commits.
 
 ## Daily development
