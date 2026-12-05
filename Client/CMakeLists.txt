@@ -18,9 +18,7 @@ add_executable(${PROJECT_NAME} ${SOURCES})
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 #3rd
-target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/3rd/FeiLib/include)
-
-target_link_libraries(${PROJECT_NAME} PRIVATE FeiLib)
+target_link_libraries(${PROJECT_NAME} PRIVATE FeiLib::FeiLib)
 
 # Set compile options
 if(MSVC)

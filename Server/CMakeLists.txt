@@ -33,7 +33,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/s
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/3rd/stb)
 
 #3rd
-target_link_libraries(${PROJECT_NAME} PRIVATE FeiLib)
+target_link_libraries(${PROJECT_NAME} PRIVATE FeiLib::FeiLib)
 find_package(OpenSSL REQUIRED)
 target_link_libraries(${PROJECT_NAME} PRIVATE OpenSSL::Crypto)
 if(FEILIB_ENABLE_SCRIPT)

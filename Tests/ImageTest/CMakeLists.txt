@@ -20,7 +20,7 @@ add_executable(ServerImageTests image_test.cpp
     "${BLOG_ROOT}/Server/src/DAO/DataBaseOperation.cpp"
     "${BLOG_ROOT}/Server/src/DAO/PhotoQuery.cpp")
 target_include_directories(ServerImageTests PRIVATE "${BLOG_ROOT}/Server/src"
-    "${BLOG_ROOT}/Server/3rd/stb" "${BLOG_ROOT}/FeiLib/3rd/reflect" "${BLOG_ROOT}/Tests/AsyncTest")
+    "${BLOG_ROOT}/Server/3rd/stb" "${BLOG_ROOT}/FeiLib/3rd/reflect" "${BLOG_ROOT}/FeiLib/Tests/AsyncTest")
 target_link_libraries(ServerImageTests PRIVATE ${IMAGE_ASYNC_LIBRARY} sqlite3)
 if(WIN32)
     find_package(OpenSSL REQUIRED)
@@ -36,6 +36,6 @@ if(IMAGE_ASYNC_LIBRARY STREQUAL "FeiLib")
 endif()
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 add_test(NAME Server.ImageMetadata COMMAND ServerImageTests metadata)
-add_test(NAME Server.ImageWorkflow COMMAND ${Python3_EXECUTABLE} "${BLOG_ROOT}/Tests/AsyncTest/run_tests.py" "$<TARGET_FILE:ServerImageTests>" --groups image)
+add_test(NAME Server.ImageWorkflow COMMAND ${Python3_EXECUTABLE} "${BLOG_ROOT}/FeiLib/Tests/AsyncTest/run_tests.py" "$<TARGET_FILE:ServerImageTests>" --groups image)
 set_tests_properties(Server.ImageMetadata PROPERTIES TIMEOUT 30)
 set_tests_properties(Server.ImageWorkflow PROPERTIES TIMEOUT 90)

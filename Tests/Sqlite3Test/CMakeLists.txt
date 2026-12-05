@@ -7,7 +7,6 @@ set_target_properties(${projectname_server} PROPERTIES FOLDER "Tests")
 
 
 target_include_directories(${projectname_server} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_include_directories(${projectname_server} PRIVATE ${CMAKE_SOURCE_DIR}/3rd/FeiLib/include)
 
 target_link_libraries(${projectname_server} PUBLIC FeiLib sqlite3)
 

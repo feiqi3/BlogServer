@@ -1,25 +1,3 @@
-[submodule "FeiLib/3rd/spdlog"]
-	path = FeiLib/3rd/spdlog
-	url = https://github.com/gabime/spdlog.git
-[submodule "FeiLib/3rd/reflect"]
-	path = FeiLib/3rd/reflect
-	url = https://github.com/qlibs/reflect.git
-[submodule "FeiLib/3rd/json"]
-	path = FeiLib/3rd/json
-	url = https://github.com/nlohmann/json.git
-[submodule "FeiLib/3rd/inja"]
-	path = FeiLib/3rd/inja
-	url = https://github.com/pantor/inja.git
-[submodule "FeiLib/3rd/re2"]
-	path = FeiLib/3rd/re2
-	url = https://github.com/google/re2.git
-[submodule "FeiLib/3rd/absl"]
-	path = FeiLib/3rd/absl
-	url = https://github.com/abseil/abseil-cpp.git
-[submodule "FeiLib/3rd/oneTBB"]
-	path = FeiLib/3rd/oneTBB
-	url = https://github.com/feiqi3/oneTBB.git
-	tag = v2021.13.0
-[submodule "FeiLib/3rd/nghttp2"]
-	path = FeiLib/3rd/nghttp2
-	url = https://github.com/feiqi3/nghttp2.git
+[submodule "FeiLib"]
+	path = FeiLib
+	url = ../FeiLib.git

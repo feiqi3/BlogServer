@@ -13,6 +13,29 @@ This Server focus on the following features:
 
 Enjoy!
 
+## Checkout and build
+
+FeiLib is maintained in a separate repository and pinned here as a Git submodule.
+Its own third-party dependencies and library tests belong to that repository.
+
+```bash
+git clone --recurse-submodules https://github.com/feiqi3/BlogServer.git
+cd BlogServer
+# For an existing checkout:
+git submodule update --init --recursive
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DFEILIB_ENABLE_SCRIPT=ON
+cmake --build build --config Release --parallel 2
+ctest --test-dir build -C Release --output-on-failure
+```
+
+C++20, CMake 3.16+, OpenSSL development files, Python 3 and the `openssl`
+executable are required when building and running tests. Set `BUILD_TEST=OFF`
+to omit tests and examples. Consumers link `FeiLib::FeiLib`; no generated headers
+under `3rd/FeiLib` are needed.
+
+See [repository ownership and dependency updates](docs/repository-split.md) for
+the local split, publication order, and working on both repositories.
+
 Documentation:
 - [Asynchronous image requests and dimension updates](docs/image-requester.md)
 - [Image validation](docs/image-requester-acceptance.md)
