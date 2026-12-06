@@ -100,3 +100,18 @@ configuration and do not establish incompatibility with Windows, Visual Studio,
 or other clang-cl versions/configurations. The existing GitHub Windows job does
 not explicitly enable scripting; scripting-enabled Windows compatibility was
 not independently established during this split.
+
+On 2026-12-06, a subsequent Windows check built the working checkout with the
+Visual Studio 18 2026 generator (VS 18.10.4), x64 Release,
+`FEILIB_ENABLE_SCRIPT=OFF`, tests enabled, and BlogServer's FontBaker tool
+enabled. Generated projects used MSVC v145 (19.51) for dependencies/tests and
+ClangCL 22.1.3 for FeiLib and Server. Both FeiLib.dll and Server.exe linked
+successfully. An explicit, Windows-only `windows.h` include was added to
+`TrafficGuard.cpp` for the file replacement API used by ban persistence.
+
+FeiLib passed 9/9 Windows tests. BlogServer passed 12/14: `Blog.TrafficGuardHttp`
+terminated with 0xc0000409 and `Blog.ConfirmedVisitDatabase` crashed at runtime.
+Those two runtime failures are unresolved; they are separate from the successful
+compile/link results. Detailed local logs are in
+`.cache/feilib-split/check-vs-library-verified.log` and
+`.cache/feilib-split/check-vs-blogserver-verified.log`.
