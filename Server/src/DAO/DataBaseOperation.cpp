@@ -282,6 +282,8 @@ Blog::DatabaseOperation::DatabaseOperation():dp(new DatabaseOperationPrivate)
 
 Blog::DatabaseOperation::~DatabaseOperation()
 {
+	// The thread-local destructor must not close SQLite handles after shutdown.
+	threadDatabase.close();
 	delete dp;
 	dp = 0;
 	sqlite3_shutdown();

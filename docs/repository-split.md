@@ -84,8 +84,8 @@ in the build tree. Applications can use `add_subdirectory(path/to/FeiLib)` and
 
 ## Validation and Windows compatibility
 
-The split was independently built from clean local clones on Linux with
-`FEILIB_ENABLE_SCRIPT=ON`: FeiLib passed 9 tests and BlogServer passed 14 tests.
+The current fixes were built in isolated local clones on Linux with
+`FEILIB_ENABLE_SCRIPT=ON`: FeiLib passed 10 tests and BlogServer passed 15 tests.
 
 The maintainer confirmed that Windows builds succeed with Visual Studio,
 including GitHub's Windows CI environment. The existing BlogServer workflow uses
@@ -106,12 +106,24 @@ Visual Studio 18 2026 generator (VS 18.10.4), x64 Release,
 `FEILIB_ENABLE_SCRIPT=OFF`, tests enabled, and BlogServer's FontBaker tool
 enabled. Generated projects used MSVC v145 (19.51) for dependencies/tests and
 ClangCL 22.1.3 for FeiLib and Server. Both FeiLib.dll and Server.exe linked
-successfully. An explicit, Windows-only `windows.h` include was added to
-`TrafficGuard.cpp` for the file replacement API used by ban persistence.
+successfully. `TrafficGuard.cpp` explicitly includes `windows.h` for the file
+replacement API used by ban persistence. `NOMINMAX` and `WIN32_LEAN_AND_MEAN`
+are supplied by CMake for Windows targets; FeiLib also propagates them publicly
+to consumers. Local definitions were removed from the service source files.
 
-FeiLib passed 9/9 Windows tests. BlogServer passed 12/14: `Blog.TrafficGuardHttp`
-terminated with 0xc0000409 and `Blog.ConfirmedVisitDatabase` crashed at runtime.
-Those two runtime failures are unresolved; they are separate from the successful
-compile/link results. Detailed local logs are in
-`.cache/feilib-split/check-vs-library-verified.log` and
-`.cache/feilib-split/check-vs-blogserver-verified.log`.
+FeiLib passed 10/10 Windows tests and BlogServer passed 15/15. The HTTP test's
+earlier crash was an uncaught filesystem exception: spdlog's registry retained
+the log file after the Logger facade was destroyed. Logger destruction now
+unregisters its console and file loggers, allowing the file to close and Logger instances
+to be recreated. The new `FeiLib.LoggerLifecycle` regression checks recreation,
+flushing and file release.
+
+The database test's earlier crash happened during thread-local cleanup after
+SQLite had already been shut down. Database destruction now closes the current
+thread's connection and cached statements before calling `sqlite3_shutdown`.
+The database regression also removes its fixture after object destruction to
+verify that handles are released before thread exit.
+
+Detailed logs are in `.cache/feilib-split/windows-library-fixed.log`,
+`windows-blogserver-fixed.log`, `linux-library-crash-fixes.log`, and
+`linux-blogserver-crash-fixes.log` under the same directory.
