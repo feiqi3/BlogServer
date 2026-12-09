@@ -48,7 +48,7 @@ the local split, publication order, and working on both repositories.
 Documentation:
 - [Asynchronous image requests and dimension updates](docs/image-requester.md)
 - [Image validation](docs/image-requester-acceptance.md)
-- [Built-in scripting API](FeiLib/docs/script-system.md)
+- [Built-in scripting API](https://github.com/feiqi3/FeiLib/blob/main/docs/script-system.md)
 - [Script administration and configuration](Server/ScriptRuntime/README.md)
 - [Profiling configuration and output](docs/profiling.md)
-- [FeiScope and asynchronous spans](FeiLib/docs/profiling.md)
+- [FeiScope and asynchronous spans](https://github.com/feiqi3/FeiLib/blob/main/docs/profiling.md)

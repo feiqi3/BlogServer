@@ -47,5 +47,5 @@ Lifecycle `start`, `tick` and `stop` are recorded separately. Stop timing begins
 when `onStop` starts, after admitted work drains, and includes asynchronous waits.
 Stop failures are recorded and cleanup continues. Model workers remain available
 until script shutdown completes.
-See [FeiLib profiling](../FeiLib/docs/profiling.md) for async spans and limits.
+See [FeiLib profiling](https://github.com/feiqi3/FeiLib/blob/main/docs/profiling.md) for async spans and limits.
 Validation details are in [Profiling validation](profiling-acceptance.md).

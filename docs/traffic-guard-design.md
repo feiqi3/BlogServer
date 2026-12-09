@@ -115,7 +115,7 @@
 
 - [TrafficGuard](../Server/src/Service/TrafficGuard.cpp) 接入请求入口、回报协议、配置和后台持久化。
 - [VisitPolicy](../Server/src/Service/VisitPolicy.cpp) 负责预留、激活、确认、漏报和封禁的时间语义。
-- [文章控制器](../Server/src/Controller/FrontGroundController.cpp) 持有现行阅读计数入口。[HTTP 服务](../FeiLib/src/Http/FHttpServer.cpp) 负责提供真实对端地址和控制器执行前的拦截位置。
+- [文章控制器](../Server/src/Controller/FrontGroundController.cpp) 持有现行阅读计数入口。[HTTP 服务](https://github.com/feiqi3/FeiLib/blob/main/src/Http/FHttpServer.cpp) 负责提供真实对端地址和控制器执行前的拦截位置。
 - 前端改动属于相邻的 blogweb 仓库，回报入口随 Vite 构建发布。
 
 ## 9. 首版实现与运维

@@ -19,25 +19,29 @@ the `FeiLib/` subtree of BlogServer commit
 its submodule manifest, independent build setup and relocated tests. BlogServer
 does not rewrite its earlier commits.
 
-## Initial local split and publication
+## GitHub repositories and checkout
 
-The split is local until both repositories are published. `.gitmodules` uses
-`../FeiLib.git`, which resolves to the sibling repository of BlogServer's remote,
-for example `https://github.com/feiqi3/FeiLib.git`. This does not create that
-remote repository. Create it empty before publishing. Do not initialize a new
-remote with an unrelated README or license commit.
+FeiLib is published at [feiqi3/FeiLib](https://github.com/feiqi3/FeiLib).
+BlogServer's split development branch is `codex/split-feilib`. `.gitmodules`
+uses `../FeiLib.git`, which resolves to the sibling repository of BlogServer's
+remote, such as `https://github.com/feiqi3/FeiLib.git`.
 
-1. Publish FeiLib first: `git -C FeiLib push -u origin main`.
-2. Publish the BlogServer split branch only after the referenced FeiLib commit
-   is available remotely.
-3. Switch this checkout from its local FeiLib source to the published source:
-   `git submodule sync --recursive`.
-4. On another machine, clone BlogServer with `--recurse-submodules`.
+To review the split in a fresh directory:
 
-For offline local verification, this checkout overrides `submodule.FeiLib.url`
-in its untracked Git config to `.cache/feilib-split/FeiLib.git`. That local bare
-repository contains the extracted library history and initial split commit.
-The override is not committed and other clones use `.gitmodules`.
+```bash
+git clone --branch codex/split-feilib --recurse-submodules https://github.com/feiqi3/BlogServer.git
+```
+
+For a checkout of pre-split revisions, keep the old checkout while transferring
+local work to a fresh clone. Old dependency metadata occupies
+`.git/modules/FeiLib/`, which is now the library submodule's Git directory;
+running `git submodule update` alone is not the one-time migration. The original
+working checkout was migrated with metadata backups as described below.
+
+Always push library commits before publishing BlogServer commits that reference
+them. The working checkout now uses the GitHub submodule URL. The local bare
+mirror at `.cache/feilib-split/FeiLib.git` is retained as a recovery/offline copy;
+it is not needed to clone or build either published repository.
 
 Recovery data is under `.cache/feilib-split/`: the pre-split parent index,
 Git configuration, submodule manifest, worktree diff, original HEAD, and a
