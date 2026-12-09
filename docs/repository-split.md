@@ -105,6 +105,12 @@ or other clang-cl versions/configurations. The existing GitHub Windows job does
 not explicitly enable scripting; scripting-enabled Windows compatibility was
 not independently established during this split.
 
+The first GitHub Clang 21 build exposed an older bundled fmt constant-expression
+bug. FeiLib now pins official spdlog v1.15.3 (bundled fmt 11.2.0), which includes
+the upstream format-string checking fix. The same local Clang reproduction
+failed before the dependency update and passed afterward. FeiLib CI now also
+builds with Clang, in addition to its GCC and Windows lanes.
+
 On 2026-12-06, a subsequent Windows check built the working checkout with the
 Visual Studio 18 2026 generator (VS 18.10.4), x64 Release,
 `FEILIB_ENABLE_SCRIPT=OFF`, tests enabled, and BlogServer's FontBaker tool
