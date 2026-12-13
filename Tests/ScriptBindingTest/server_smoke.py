@@ -55,7 +55,12 @@ with tempfile.TemporaryDirectory(prefix='script-server-') as directory:
         shutil.copyfile(frontend / 'backyard-scripts.html', isolated / 'web/page/backyard-scripts.html')
     (isolated / 'web/assets').mkdir()
     shutil.copyfile(resources / 'config/h2PushPromise.cfg', isolated / 'config/h2PushPromise.cfg')
-    with sqlite3.connect(f'file:{resources}/database/blog.db?mode=ro', uri=True) as original:
+    # Read a local copy for WSL mounts without SQLite WAL shared-memory support.
+    schema_source = tmp / 'schema.db'
+    shutil.copyfile(resources / 'database/blog.db', schema_source)
+    wal = resources / 'database/blog.db-wal'
+    if wal.exists(): shutil.copyfile(wal, tmp / 'schema.db-wal')
+    with sqlite3.connect(schema_source) as original:
         schema = original.execute("select sql from sqlite_master where type='table' and sql is not null and name not like 'sqlite_%'").fetchall()
     with sqlite3.connect(isolated / 'database/blog.db') as database:
         for (statement,) in schema: database.execute(statement)
@@ -165,7 +170,7 @@ with tempfile.TemporaryDirectory(prefix='script-server-') as directory:
                 shutdown_probe(seen,stop_entries)
             process.wait(timeout=60)
             if process.returncode or (not native_only and (seen[0] != '/start' or seen[-1] != '/stop')):
-                raise RuntimeError('Server lifecycle failed')
+                raise RuntimeError(f'Server lifecycle failed: exit={process.returncode}, first={seen[:1]}, last={seen[-5:]}')
             print('PASS isolated Server: startup, blog API, graceful exit'+('' if native_only else ', recurring HTTP and stop hook'))
             if memory_check:
                 print('PASS Server configuration: ScriptMemoryLimitMiB=16 permits a retained 10 MiB script buffer')

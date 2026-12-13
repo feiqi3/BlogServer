@@ -44,6 +44,7 @@ struct ArticleHookService::State {
     Fei::FScriptEngine& engine;
     std::shared_ptr<DatabaseModels> models;
     std::atomic<std::shared_ptr<const Catalog>> catalog{std::make_shared<const Catalog>()};
+    std::atomic<std::shared_ptr<const Json>> exports{std::make_shared<const Json>(Json::array())};
     std::mutex mutex,stopMutex;
     std::unordered_map<uint64_t,std::string> associations;
     std::unordered_map<uint64_t,std::shared_ptr<Call>> active;
@@ -85,6 +86,7 @@ void ArticleHookService::functions(const Json& names){
         if(hook=="OnSubmit")(*catalog)[group].submit=function;
         if(hook=="OnRequest")(*catalog)[group].request=function;
     }
+    state_->exports.store(std::make_shared<const Json>(names));
     state_->catalog.store(std::move(catalog));
 }
 void ArticleHookService::saved(uint64_t id,const Json& input){
@@ -173,6 +175,40 @@ std::optional<Response> ArticleHookService::request(const Fei::Http::FHttpReques
             }));
         },std::chrono::seconds(2)));
     },std::chrono::seconds(10));
+}
+namespace {
+Response publicJson(Status code,const Json& value){
+    Response response;
+    response.setStatusCode(code).setContentType("application/json; charset=utf-8")
+        .addHeader("Cache-Control","no-store").addHeader("X-Content-Type-Options","nosniff")
+        .setBody(value.dump());
+    return response;
+}
+}
+Response ArticleHookService::dispatchSite(std::string handler,Json event){
+    auto names=state_->exports.load();
+    if(std::find(names->begin(),names->end(),handler)==names->end()){
+        // An existing article-only package can still serve the built-in train settings.
+        if(handler=="routes.train")return publicJson(Status::_200,event.at("config"));
+        return publicJson(Status::_404,{{"error","Handler unavailable"}});
+    }
+    auto self=shared_from_this();
+    return Response::defer([self,handler,event=std::move(event)](auto reply){
+        auto call=self->state_->begin(reply,self);
+        if(!call)return;
+        auto started=std::chrono::steady_clock::now();
+        auto admin=ScriptAdminService::current();
+        std::optional<Fei::Async::OperationHandle> operation;
+        if(admin)operation=admin->invokeRoute(handler,event,[self,call,started,handler](auto result){
+            if(call->cancelled)return;
+            bool ok=result.ok() && result.value.is_object() && result.value.dump().size()<=16384;
+            report(handler,ok?"":"Route failed or invalid output",started);
+            self->state_->finish(call,ok ? publicJson(Status::_200,result.value) :
+                publicJson(Status::_503,{{"error","Route unavailable"}}));
+        });
+        if(operation)call->track(std::move(*operation));
+        else self->state_->finish(call,publicJson(Status::_503,{{"error","Route is changing; retry"}}));
+    },std::chrono::seconds(2));
 }
 void ArticleHookService::stopAccepting(){
     std::vector<std::shared_ptr<Call>> active;

@@ -3,6 +3,8 @@
 #include "Script/FScriptEngine.h"
 #include <atomic>
 #include <memory>
+#include <map>
+#include <optional>
 #include <string>
 namespace Blog::Script {
 // Server-owned policy and persistence. Runtime work stays in FeiLib.
@@ -14,10 +16,20 @@ public:
         std::function<void(const nlohmann::json&)> activated={});
     static std::shared_ptr<ScriptAdminService> current();
     ~ScriptAdminService();
+    struct Plugin {
+        std::string version;
+        nlohmann::json manifest;
+        std::map<std::string,std::string> files;
+    };
+    std::shared_ptr<const Plugin> plugin(const std::string& version={}) const;
     nlohmann::json status() const;
     nlohmann::json job(const std::string& id) const;
     Submission upload(Fei::FScriptSource source);
     Submission rollback();
+    nlohmann::json site() const;
+    std::optional<Fei::Async::OperationHandle> invokeRoute(
+        const std::string& handler,nlohmann::json event,Fei::FScriptEngine::Completion callback);
+    nlohmann::json saveSite(nlohmann::json);
     void record(const Fei::FScriptExecution&);
     void shutdown();
 private:

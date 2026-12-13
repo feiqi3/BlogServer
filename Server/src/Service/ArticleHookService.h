@@ -14,6 +14,7 @@ public:
     static bool stopping(){return stopping_.load();}
     ~ArticleHookService();
     void functions(const nlohmann::json& names);
+    Fei::Http::FHttpResponse dispatchSite(std::string handler,nlohmann::json event);
     void saved(uint64_t id,const nlohmann::json& input);
     std::optional<Fei::Http::FHttpResponse> submit(nlohmann::json input);
     std::optional<Fei::Http::FHttpResponse> request(const Fei::Http::FHttpRequest&,Model::Post,

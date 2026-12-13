@@ -11,6 +11,8 @@
 #include <memory>
 #include <stdexcept>
 #include <algorithm>
+#include <nlohmann/json.hpp>
+#include <set>
 
 namespace Blog::Script {
 namespace {
@@ -18,19 +20,69 @@ namespace fs = std::filesystem;
 void validId(const std::string& value) {
     if (value.size() != 64 || value.find_first_not_of("0123456789abcdef") != std::string::npos) throw std::invalid_argument("Invalid script version");
 }
+using Json = nlohmann::json;
+bool isResource(const std::string& name){
+    return name=="manifest.json" || name.starts_with("client/") || name.starts_with("admin/");
+}
+bool safeName(const std::string& name){
+    return !name.empty() && name.size()<=128 && name.front()!='.' &&
+        name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.")==std::string::npos;
+}
+void require(bool condition){
+    if(!condition)throw std::invalid_argument("Invalid plugin manifest or resources");
+}
+void validateManifest(const ModuleBundle& bundle){
+    const auto& text=bundle.sources.at("manifest.json");
+    require(text.size()<=16384);
+    const auto manifest=Json::parse(text);
+    require(manifest.is_object() && safeName(manifest.at("id").get<std::string>()));
+    require(manifest.at("version").is_string() && manifest.at("version").get<std::string>().size()<=128);
+    auto page=[&](const Json& item,const std::string& prefix){
+        const auto path=item.at("page").get<std::string>();
+        require(path.starts_with(prefix) && path.ends_with(".html") && bundle.sources.contains(path));
+    };
+    if(manifest.contains("admin")){
+        const auto& admin=manifest.at("admin");
+        page(admin,"admin/");
+        require(!admin.contains("title") || admin.at("title").is_string());
+    }
+    std::set<std::string> slots;
+    if(manifest.contains("mounts")){
+        const auto& mounts=manifest.at("mounts");
+        require(mounts.is_array() && mounts.size()<=32);
+        for(const auto& item:mounts){
+            page(item,"client/");
+            auto slot=item.at("slot").get<std::string>();
+            require(safeName(slot) && slots.insert(slot).second);
+        }
+    }
+    require(!slots.empty() || manifest.contains("admin"));
+}
 void validate(const ModuleBundle& bundle) {
-    if (bundle.sources.empty() || bundle.sources.size() > 32 || !bundle.sources.contains(bundle.entry) || bundle.entry.find('/') != std::string::npos)
+    if (bundle.sources.empty() || bundle.sources.size() > 97 || !bundle.sources.contains(bundle.entry) || bundle.entry.find('/') != std::string::npos)
         throw std::invalid_argument("Invalid module entry");
-    std::size_t total = 0;
+    const bool plugin=bundle.sources.contains("manifest.json");
+    std::size_t total=0, scripts=0, assets=0, bytes=0;
     for (const auto& [name, source] : bundle.sources) {
         if (name.size() > 160 || name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/_-.") != std::string::npos) throw std::invalid_argument("Unsupported module filename");
         if (name.empty() || name.front() == '/' || name.find('\\') != std::string::npos || name.find(':') != std::string::npos || name.find('\0') != std::string::npos || fs::path(name).lexically_normal().generic_string() != name)
             throw std::invalid_argument("Invalid module path");
         for (const auto& part : fs::path(name)) if (part == ".." || part == ".") throw std::invalid_argument("Module path escapes bundle");
+        if(plugin && isResource(name)){
+            if(name=="manifest.json")continue;
+            const auto leaf=name.substr(name.find('/')+1);
+            bytes+=source.size();
+            require(++assets<=64 && bytes<=3*1024*1024 && safeName(leaf) &&
+                (leaf.ends_with(".html") || leaf.ends_with(".js") || leaf.ends_with(".mjs") ||
+                 leaf.ends_with(".css") || leaf.ends_with(".json")));
+            continue;
+        }
+        if(++scripts>32)throw std::invalid_argument("Too many modules");
         if (fs::path(name).extension() != ".js" && fs::path(name).extension() != ".mjs") throw std::invalid_argument("Unsupported module type");
         total += source.size();
         if (source.size() > 128 * 1024 || total > 512 * 1024) throw std::invalid_argument("Module size exceeded");
     }
+    if(plugin)validateManifest(bundle);
 }
 std::string digest(const ModuleBundle& bundle) {
     std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> ctx(EVP_MD_CTX_new(), EVP_MD_CTX_free);
@@ -75,6 +127,20 @@ VersionStore::VersionStore(std::filesystem::path root) {
     std::filesystem::create_directories(root);
     root_ = std::filesystem::canonical(root);
 }
+std::string VersionStore::readSite() const {
+    const auto path = root_ / "site.json";
+    if (!fs::exists(path)) return {};
+    if (fs::is_symlink(path) || fs::file_size(path) > 65536) throw std::runtime_error("Invalid site settings");
+    std::ifstream in(path, std::ios::binary);
+    if (!in) throw std::runtime_error("Cannot read site settings");
+    return std::string(std::istreambuf_iterator<char>(in), {});
+}
+void VersionStore::writeSite(const std::string& data) {
+    PendingRecord record{root_ / (".site-" + nonce()), root_ / "site.json"};
+    write(record.temporary, data);
+    record.commit();
+}
+
 std::string VersionStore::save(const ModuleBundle& bundle) {
     validate(bundle);
     auto version = digest(bundle);
@@ -85,10 +151,16 @@ std::string VersionStore::save(const ModuleBundle& bundle) {
     fs::create_directory(stage);
     try {
         fs::create_directory(stage / "code");
+        Json resources=Json::object();
         for (const auto& [name, source] : bundle.sources) {
+            if(bundle.sources.contains("manifest.json") && isResource(name)){
+                resources[name]=source;
+                continue;
+            }
             auto path = stage / "code" / name;
             fs::create_directories(path.parent_path()); write(path, source);
         }
+        if(!resources.empty())write(stage / "resources.json", resources.dump());
         write(stage / "entry.txt", bundle.entry + "\n");
         fs::rename(stage, destination);
     } catch (...) { fs::remove_all(stage); throw; }
@@ -102,11 +174,28 @@ std::filesystem::path VersionStore::entryPath(const std::string& version) const 
     if (!input || fs::file_size(directory / "entry.txt") > 256 || !std::getline(input, entry) || entry.empty() || entry.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.") != std::string::npos || (fs::path(entry).extension() != ".js" && fs::path(entry).extension() != ".mjs")) throw std::runtime_error("Invalid stored entry");
     return directory / "code" / entry;
 }
-ModuleBundle VersionStore::load(const std::string& version) const {
-    auto bundle = readModuleBundle(entryPath(version).string());
+ModuleBundle VersionStore::loadPackage(const std::string& version) const {
+    auto entry=entryPath(version);
+    auto bundle=readModuleBundle(entry.string());
+    auto file=entry.parent_path().parent_path()/"resources.json";
+    if(fs::exists(file)){
+        require(!fs::is_symlink(file) && fs::is_regular_file(file) && fs::file_size(file)<=20*1024*1024);
+        std::ifstream in(file,std::ios::binary);
+        auto assets=Json::parse(in);
+        require(assets.is_object() && assets.contains("manifest.json"));
+        for(const auto& [name,text]:assets.items()){
+            require(isResource(name) && text.is_string() && bundle.sources.emplace(name,text.get<std::string>()).second);
+        }
+    }
     validate(bundle);
     if (digest(bundle) != version) throw std::runtime_error("Stored script version failed integrity check");
     return bundle;
+}
+ModuleBundle VersionStore::load(const std::string& version) const {
+    auto package=loadPackage(version);
+    if(package.sources.contains("manifest.json"))
+        std::erase_if(package.sources,[](const auto& entry){return isResource(entry.first);});
+    return package;
 }
 ActiveVersion VersionStore::active() const {
     ActiveVersion result;

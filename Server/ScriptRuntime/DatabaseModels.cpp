@@ -57,6 +57,7 @@ Json execute(const std::string& operation,const Fei::FScriptNativeCall& call,Fei
         query.Select().OrderByDesc(FIELD(Model::Category,id)).limit(limit).skip(offset).exec();
         Json result=Json::array();for(const auto& value:rows(query)){auto item=Fei::Http::FReflect::fromClass(value);item["id"]=std::to_string(value.id);result.push_back(std::move(item));}return result;
     }
+    if(call.hook=="settingsSchema" || call.hook.starts_with("routes."))throw std::invalid_argument("Public routes are read-only");
     if(call.hook.empty()||call.hook=="OnSubmit"||call.hook.ends_with(".OnSubmit"))throw std::invalid_argument("Model writes are unavailable during article preprocessing; return a draft patch");
     if(operation=="db.posts.update"){
         count(args,2);auto id=modelId(args[0]);auto existing=post(id);

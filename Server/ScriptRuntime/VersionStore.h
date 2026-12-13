@@ -11,8 +11,12 @@ class VersionStore {
 public:
     explicit VersionStore(std::filesystem::path root);
     std::string save(const ModuleBundle& bundle);
+    // Public assets are stored apart from server modules and never enter QuickJS.
+    ModuleBundle loadPackage(const std::string& version) const;
     ModuleBundle load(const std::string& version) const;
     std::filesystem::path entryPath(const std::string& version) const;
+    std::string readSite() const;
+    void writeSite(const std::string& data);
     ActiveVersion active() const;
     std::vector<std::string> versions() const;
     void activate(const std::string& version);
