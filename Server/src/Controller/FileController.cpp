@@ -89,6 +89,26 @@ bool sendByRange(const Fei::Http::FHttpRequest &req,
 // Content-Type is inferred by FeiLib from the URL path, so the sibling file
 // does not affect type detection.
 
+// Only the Vite entry assets have a content hash. The iframe HTML and its
+// runtime configuration keep stable names across releases.
+bool isHashedTrainAsset(std::string_view name) {
+  constexpr std::string_view prefix = "train-index-";
+  if (!name.starts_with(prefix)) {
+    return false;
+  }
+  name.remove_prefix(prefix.size());
+  constexpr size_t hashLength = 8;
+  if (name.size() <= hashLength) {
+    return false;
+  }
+  const auto extension = name.substr(hashLength);
+  constexpr std::string_view alphabet =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-";
+  return (extension == ".js" || extension == ".css") &&
+         name.substr(0, hashLength).find_first_not_of(alphabet) ==
+             std::string_view::npos;
+}
+
 bool isCompressibleType(const std::string &name) {
   static const char *sCompressible[] = {".js",   ".css", ".json", ".svg",
                                         ".webmanifest", ".txt", ".xml"};
@@ -174,6 +194,9 @@ Blog::FileController::getFile(const Fei::Http::FHttpRequest &req,
   // "null" origin). Module scripts and crossorigin stylesheets require CORS;
   // keep this aligned with the versioned plugin asset route.
   res.addHeader("Access-Control-Allow-Origin", "*");
+  if (isHashedTrainAsset(str)) {
+    res.addHeader("Cache-Control", "public, max-age=31536000, immutable");
+  }
 
   // Emit Vary for every variant (br/gz/identity) of compressible types so a
   // shared cache cannot serve one variant to a client that cannot decode it.
