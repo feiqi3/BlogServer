@@ -130,7 +130,8 @@ flushing and file release.
 
 The database test's earlier crash happened during thread-local cleanup after
 SQLite had already been shut down. Database destruction now closes the current
-thread's connection and cached statements before calling `sqlite3_shutdown`.
+thread's connection and registered statements. SQLite stays initialized because other
+query caches may still finalize statements after the database service is gone.
 The database regression also removes its fixture after object destruction to
 verify that handles are released before thread exit.
 

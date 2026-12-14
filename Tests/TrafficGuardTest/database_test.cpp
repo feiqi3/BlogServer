@@ -15,6 +15,7 @@ int main() try {
     std::filesystem::create_directories(root);
     const auto file = (root / "test.db").string();
     require(sqlite3_initialize() == SQLITE_OK, "initialize bundled SQLite (OMIT_AUTOINIT)");
+    Blog::DBResultPtr cachedQuery;
     sqlite3* db = nullptr;
     require(sqlite3_open(file.c_str(), &db) == SQLITE_OK, "open fixture");
     require(sqlite3_exec(db, "CREATE TABLE Posts(id INTEGER PRIMARY KEY,view_times INTEGER);"
@@ -38,7 +39,11 @@ int main() try {
         sqlite3_prepare_v2(db, "SELECT view_times FROM Posts WHERE id=1", -1, &query, nullptr);
         require(sqlite3_step(query) == SQLITE_ROW && sqlite3_column_int(query, 0) == 12, "exactly once article count");
         sqlite3_finalize(query); sqlite3_close(db);
+        // Model a cached query destroyed after the database service.
+        cachedQuery = database.Prepare("SELECT view_times FROM Posts WHERE id=1");
+        require(bool(cachedQuery), "prepare late-finalized statement");
     }
+    cachedQuery.reset();
     require(std::filesystem::remove_all(root) > 0, "release database and log handles before thread exit");
     std::cout << "Real SQLite confirmed article visits: retry and concurrent exactly-once passed\n";
 } catch (const std::exception& error) {

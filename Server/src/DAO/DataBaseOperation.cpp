@@ -282,12 +282,11 @@ Blog::DatabaseOperation::DatabaseOperation():dp(new DatabaseOperationPrivate)
 
 Blog::DatabaseOperation::~DatabaseOperation()
 {
-	// The thread-local destructor must not close SQLite handles after shutdown.
+	// Close owned handles now. Other thread-local query caches may finalize
+	// statements after main returns. SQLite must stay initialized until then.
 	threadDatabase.close();
 	delete dp;
 	dp = 0;
-	sqlite3_shutdown();
-
 }
 
 void Blog::DatabaseOperation::LoadDB(const std::string& databaseName)
