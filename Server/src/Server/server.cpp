@@ -20,7 +20,7 @@
 
 #include <functional>
 #include <string>
-#include <thread>
+#include <chrono>
 #include "Core/ServerBasicDef.h"
 #include "DAO/DataBaseOperation.h"
 #include "DAO/PhotoQuery.h"
@@ -138,10 +138,14 @@ void Blog::Server::run()
 
 
 	images->backfillDimensions();
-	while (!shouldClose) {
-		using namespace std::chrono_literals;
-		std::this_thread::sleep_for(20s);
+	for (;;) {
+		std::unique_lock lock(shutdownMutex);
+		const bool stopping = shutdownRequested.wait_for(lock, std::chrono::seconds(20),
+			[this] { return shouldClose; });
+		lock.unlock();
+		// Keep the final BlogData sync before the database is stopped.
 		server->tickAppEvents();
+		if (stopping) break;
 	}
 	images->shutdown();
 #ifdef FEILIB_ENABLE_SCRIPT
@@ -177,7 +181,11 @@ void Blog::Server::init()
 }
 
 void Blog::Server::shutdown(){
-	shouldClose = true;
+	{
+		std::lock_guard lock(shutdownMutex);
+		shouldClose = true;
+	}
+	shutdownRequested.notify_one();
 }
 
 void Blog::Server::CurThreadCleanCallback(std::function<void()> callback){

@@ -3,7 +3,8 @@
 
 #include "Http/FHttpServer.h"
 #include <functional>
-#include <atomic>
+#include <condition_variable>
+#include <mutex>
 #include <memory>
 
 namespace Blog {
@@ -20,7 +21,9 @@ namespace Blog {
 		static void CurThreadCleanCallback(std::function<void()> callback);
 		~Server();
 	private:
-		std::atomic_bool shouldClose{false};
+		std::mutex shutdownMutex;
+		std::condition_variable shutdownRequested;
+		bool shouldClose = false;
 		Fei::Http::FHttpServer* server;
 		std::unique_ptr<ImageService> images;
         std::shared_ptr<TrafficGuard> trafficGuard;
