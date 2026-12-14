@@ -9,8 +9,16 @@ export function settingsSchema() {
     disableSsaa:{type:'boolean',label:'降级时关闭 SSAA',default:true}
   }}
 }
+// The server clock is the only schedule. No timer, writes or replay after downtime.
+const stops = ['field', 'town', 'city', 'wasteland']
+const stopMs = 60 * 60 * 1000
 export const routes = {
   train({config,options}) {
-    return {...config,qualityFallback:{...options,pixelHeight:Number(options.pixelHeight)}}
+    const now = Date.now()
+    const schedule = config.biome == null ? {
+      biome: stops[Math.floor(now / stopMs) % stops.length],
+      nextStopInMs: stopMs - now % stopMs
+    } : {}
+    return {...config,...schedule,qualityFallback:{...options,pixelHeight:Number(options.pixelHeight)}}
   }
 }
