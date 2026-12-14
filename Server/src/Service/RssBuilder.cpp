@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace Blog {
@@ -25,6 +26,16 @@ struct RssItem {
   std::string description;
   std::string categoryName;
 };
+
+std::string escapeCdataEnd(std::string text) {
+  constexpr std::string_view replacement = "]]]]><![CDATA[>";
+  std::size_t position = 0;
+  while ((position = text.find("]]>", position)) != std::string::npos) {
+    text.replace(position, 3, replacement);
+    position += replacement.size();
+  }
+  return text;
+}
 } // namespace
 
 RssBuilder::RssBuilder() { rebuild(); }
@@ -43,14 +54,14 @@ void RssBuilder::rebuild() {
   items.reserve(postVec.size());
   for (auto &&p : postVec) {
     RssItem item;
-    item.title = stripFxMarkers(html_unescape(std::get<1>(p)));
+    item.title = html_escape(stripFxMarkers(html_unescape(std::get<1>(p))));
     item.link = std::string(sSiteLink) + "/post/" + std::to_string(std::get<0>(p));
     item.guid = item.link;
     item.pubDate = TimeHelper::toRfc822(std::get<3>(p));
-    item.description = stripFxMarkers(html_unescape(std::get<2>(p)));
+    item.description = escapeCdataEnd(stripFxMarkers(html_unescape(std::get<2>(p))));
     auto it = catesMap.find(std::get<4>(p));
     if (it != catesMap.end()) {
-      item.categoryName = it->second;
+      item.categoryName = html_escape(it->second);
     }
     items.push_back(std::move(item));
   }

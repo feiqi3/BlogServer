@@ -4,11 +4,13 @@ import concurrent.futures
 import http.client
 import json
 from pathlib import Path
+import sqlite3
 import ssl
 import subprocess
 import urllib.parse
 import urllib.request
 import urllib.error
+import xml.etree.ElementTree as ET
 import admin_smoke_checks as admin
 
 def exercise(url,seen,resources,state,png):
@@ -18,7 +20,7 @@ def exercise(url,seen,resources,state,png):
 export const friends=job.friends;
 export async function onStart(){await job.onStart()}
 export async function onTick(){await job.onTick()}
-export async function onStop(){job.onStop();await ctx.http.get('FIXTURE/stop')}
+export async function onStop(){await job.onStop();await ctx.http.get('FIXTURE/stop')}
 export const inspect={async OnSubmit(event,call){
  const input=JSON.parse(event.draft.content);let value;
  try{value=input.data===undefined?await call.avatarCache.get(input.url):await call.avatarCache.store(input.url,input.data)}
@@ -48,15 +50,21 @@ export const inspect={async OnSubmit(event,call){
         except urllib.error.HTTPError as error:response=error
         with response:return response.status,response.headers,response.read()
     avatar=url+'/friend/avatar.png?a=1&b=two%20words'
-    content=f'```links\n[One](https://example.org) | {avatar} | Description\n[Duplicate](https://example.net) | {avatar} | Other\n```'
-    post=save(draft('友链',content))
+    content=f'```links\n[One]({url}/pages/legacy) | {avatar} | Description\n[Duplicate]({url}/pages/other) | {avatar} | Other\n```'
+    admin.request('/api/blog', draft('友链',content), expected=400)
+    admin.request('/api/blog',draft('友链',content,''))  # Existing links can be migrated incrementally.
+    with sqlite3.connect(resources/'database/blog.db') as db:
+        post=str(db.execute("SELECT id FROM Posts WHERE title='友链'").fetchone()[0])
+    def edit(updated):
+        return dict(draft('友链',updated), id=post)
+    save(edit(content))
     admin.until(lambda:fetch(avatar)[0]==200)
     assert fetch(avatar)[2]==png
     assert seen.count('/friend/avatar.png?a=1&b=two%20words')==1,'No URL deduplication'
     assert fetch(url+'/never-cached')[0]==404
     before=len(seen)
     for _ in range(5):admin.request('/links')
-    assert len(seen)==before,'Visitor caused a download'
+    assert all(path.startswith('/pages/') for path in seen[before:]),'Unexpected download during visits'
     status,headers,body=fetch(avatar,True)
     assert status==200 and body==png and headers['Content-Type'].startswith('image/png')
     assert headers['X-Content-Type-Options']=='nosniff'
@@ -99,4 +107,63 @@ export const inspect={async OnSubmit(event,call){
     article=admin.request('/api/blog/'+post)
     if isinstance(article,bytes):article=json.loads(article)
     assert article['content']==content,'Cache rewrote the article'
+    rss=url+'/feeds/redirect'
+    atom=url+'/feeds/atom'
+    rows=[f'[Legacy]({url}/pages/legacy) | | Legacy',
+          f'[First]({url}/pages/first) | | First | rss={rss}',
+          f'[Twin]({url}/pages/twin) | | Twin | rss={rss}',
+          f'[Second]({url}/pages/second) | | Second | rss={atom}']
+    # The second group reuses a dated feed and must stay in its own section.
+    content='\n'.join(['Intro','```links',*rows,'```','Outro','~~~links',rows[1],'~~~'])
+    admin.request('/api/blog', edit(content.replace(' | rss='+atom,'')), expected=400)
+    admin.request('/api/blog', edit(content.replace(atom,'invalid')), expected=400)
+    save(edit(content))
+    def ordered(names):
+        body=admin.request('/links').decode()
+        indices=[body.index('['+name+']') for name in names]
+        return indices==sorted(indices) and body.rindex('[First]')>body.index('Outro')
+    admin.until(lambda:ordered(['Second','First','Twin','Legacy']))
+    state['rss_year']=2026
+    admin.until(lambda:ordered(['First','Twin','Second','Legacy']))
+    state['rss_fail']=True
+    count=seen.count('/feeds/rss')
+    admin.until(lambda:seen.count('/feeds/rss')>=count+2)
+    assert ordered(['First','Twin','Second','Legacy'])
+    assert 'updated=2026-01-01T00:00:00.000Z' in admin.request('/links').decode()
+    state['page_status']=503
+    def offline():
+        body=admin.request('/links').decode()
+        return '## 失联友链' in body and body.count('[First]')==1 and body.index('[First]')>body.index('## 失联友链')
+    admin.until(offline)
+    state['page_status']=200
+    admin.until(lambda: '## 失联友链' not in admin.request('/links').decode())
+    assert ordered(['First','Twin','Second','Legacy'])
+    admin.request('/api/blog', edit(content.replace(' | rss='+atom,'')), expected=400)
+    saved=admin.request('/api/blog/'+post)
+    if isinstance(saved,bytes):saved=json.loads(saved)
+    assert saved['content']==content
+    own=f'[Own](https://feiqi3.cn/) | | My blog | rss={atom}'
+    hubs=['[Hub A]('+url+'/pages/hub-a) | | Directory',
+          f'[Hub B]({url}/pages/hub-b) | | Directory | rss={atom}']
+    grouped='\n'.join(['```links',own,rows[2],'```','~~~links aggregate',*hubs,'~~~','Afterword'])
+    save(edit(grouped))
+    def sections_ready():
+        body=admin.request('/links').decode()
+        expected=['[Twin]', '## 博客聚合站', '[Hub A]', '[Hub B]', '## 本站', '[Own]', 'Afterword']
+        offsets=[body.find(value) for value in expected]
+        return all(i>=0 for i in offsets) and offsets==sorted(offsets)
+    admin.until(sections_ready)
+    print('PASS friend sections: aggregate without RSS, manual order and own site pinned after all friend cards')
+    rss_title = 'Camera & test <2026>'
+    rss_profile = 'A summary with ]]> and <em>markup</em>'
+    value = dict(draft(rss_title, 'RSS fixture', ''), profile=rss_profile, allow_rss=1)
+    result = admin.request('/api/blog', value)
+    if isinstance(result, bytes):
+        result = json.loads(result)
+    assert result['result'] == 200
+    rss_item = ET.fromstring(admin.request('/rss.xml')).find('./channel/item')
+    assert rss_item.findtext('title') == rss_title
+    assert rss_item.findtext('description') == rss_profile
+    print('PASS RSS titles and CDATA descriptions round-trip as valid XML')
+    print('PASS friend feeds: RSS/Atom, latest entry, periodic reorder, stable ties, groups, stale-on-error, legacy migration and required feed validation')
     print('PASS friend avatars: nonblocking submit, deduplication, 128 KiB binary bridge, HTTP/HTTPS/H2, SVG policy, ETag, concurrent reads, atomic replacement, stale-on-error and periodic recovery')

@@ -33,10 +33,27 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args): pass
     def do_GET(self):
         seen.append(self.path)
+        if self.path=='/feeds/redirect':
+            self.send_response(302)
+            self.send_header('Location','../../feeds/rss')
+            self.send_header('Content-Length','0')
+            self.end_headers()
+            return
         body=b'\x00\x80\xffA' if self.path=='/binary' else b'ok'
         if self.path.startswith('/friend/'):
             body=avatar_png
-        self.send_response(503 if avatar_state['fail'] and self.path.startswith('/friend/') else 200)
+        if self.path=='/feeds/rss':
+            year=avatar_state.get('rss_year',2024)
+            body=(f'<rss><channel><lastBuildDate>2099-01-01</lastBuildDate>'
+                  f'<item><pubDate>01 Jan 2020 00:00:00 GMT</pubDate></item>'
+                  f'<item><pubDate>01 Jan {year} 00:00:00 GMT</pubDate>'
+                  f'<description><![CDATA[<item><pubDate>2098-01-01</pubDate></item>]]></description>'
+                  f'</item></channel></rss>').encode()
+        if self.path=='/feeds/atom':
+            body=b'<feed xmlns="http://www.w3.org/2005/Atom"><entry><published>2020-01-01</published><updated>2025-01-01T09:30:00+08:00</updated></entry></feed>'
+        failed=(avatar_state['fail'] and self.path.startswith('/friend/')) or (avatar_state.get('rss_fail') and self.path=='/feeds/rss')
+        status=avatar_state.get('page_status',200) if self.path=='/pages/first' else 200
+        self.send_response(503 if failed else status)
         self.send_header('Content-Length', str(len(body)))
         self.end_headers()
         try:self.wfile.write(body)

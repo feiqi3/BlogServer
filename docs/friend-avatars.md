@@ -1,4 +1,4 @@
-# Friend avatar cache
+# Friend links, feeds and avatar cache
 
 The JS job in [main.mjs](../Server/Scripts/FriendLinks/main.mjs) downloads avatars
 through FeiLib binary HTTP. Server bindings persist bounded images; visitors use
@@ -28,22 +28,58 @@ import * as avatars from './friend-avatars.mjs';
 export const friends = avatars.friends;
 export async function onStart() { await avatars.onStart(); }
 export async function onTick() { await avatars.onTick(); }
-export function onStop() { avatars.onStop(); }
+export async function onStop() { await avatars.onStop(); }
 ```
 
-Existing Markdown stays unchanged:
+Add a feed as the final field of each friend card in the article:
 
 ````markdown
 ```links
-[Example](https://example.org) | https://example.org/avatar.png | Description
+[Example](https://example.org) | https://example.org/avatar.png | Description | rss=https://example.org/feed.xml
 ```
 ````
 
-`friends.OnSubmit` queues version-scoped work and returns immediately. It does
-not delay persistence or change the draft. Startup and periodic ticks scan the
+The editor accepts an absolute HTTP(S) feed URL. Rows already saved without a
+feed may be filled in gradually. New sites, new copies of legacy rows, and sites
+that already have a feed require a feed when saved with the `friends` hook.
+The card renderer hides the trailing RSS field.
+
+Use a `links aggregate` fenced block for blog directories and aggregators. These
+rows share a “博客聚合站” section in author order. Feeds are optional there.
+An offline aggregator returns to this section on recovery. A friend card whose
+host is `feiqi3.cn` or `www.feiqi3.cn` appears once in “本站” after all other
+cards, including offline entries. Set `OWN_HOST` in the script to use another domain.
+
+At startup and each `ScriptIntervalMs` tick, the script takes the next batch
+of up to 10 distinct friend pages. It checks the pages and reads their explicit
+feed URLs in parallel, with serial requests in each worker and no overlapping batches.
+The newest article timestamp wins across RSS
+`item` or Atom `entry` dates (including `pubDate`, `dc:date`, `updated` and
+`published`). The text download limit is 1 MiB per feed.
+When a batch finishes, the script sorts each `links` block, adds the dates and
+offline section, and publishes the completed Markdown. `friends.OnRequest`
+returns the prepared patch when the article ID and source content match.
+For articles with fixed sections, startup and submission also prepare the layout
+before network checks finish. A request with no matching view uses the current
+source. Ties follow the author's row order. Rows without a
+usable date follow the dated rows. An inaccessible or undated feed keeps its
+last successful date until the script version is retired. The editor retains
+the original Markdown order. A restart or script upload repopulates the dates.
+
+Each card shows the age of the latest article (for example “3天前更新”).
+Hover over the time for the exact UTC+8 date. Undated cards show “暂无更新记录”.
+Four consecutive failed checks of a webpage move its card to “失联友链”.
+One successful check restores it to its original group. A failed feed is
+independent of a failed webpage. Indeterminate results such as HTTP 403,
+HTTP 429 or a body exceeding the probe limit interrupt an incomplete streak.
+Sites already marked offline wait for a successful response. Streaks and
+offline membership are held in memory for this version of the script.
+
+`friends.OnSubmit` validates feed fields and queues avatar work without
+waiting for remote sites. Startup and periodic ticks scan the
 stored article; they recover failed submissions/restarts without visitor work.
 Successful avatars refresh after 24 hours. The scan rotates through the article
-in batches of up to 64 unique URLs. Downloads run two at a time, with a
+in batches of up to 10 unique URLs. Avatar downloads run two at a time, with a
 5-second timeout per hop and at most 3 redirects.
 HTTPS downgrades, private network destinations and compressed responses fail.
 Failures retain the last successful file and retry at a later tick.
