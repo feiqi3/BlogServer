@@ -170,6 +170,11 @@ Blog::FileController::getFile(const Fei::Http::FHttpRequest &req,
 
   Fei::Http::FHttpResponse res;
 
+  // /file/ assets are also loaded inside sandboxed plugin iframes (opaque
+  // "null" origin). Module scripts and crossorigin stylesheets require CORS;
+  // keep this aligned with the versioned plugin asset route.
+  res.addHeader("Access-Control-Allow-Origin", "*");
+
   // Emit Vary for every variant (br/gz/identity) of compressible types so a
   // shared cache cannot serve one variant to a client that cannot decode it.
   const bool compressible = isCompressibleType(str);
